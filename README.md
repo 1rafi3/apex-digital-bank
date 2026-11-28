@@ -134,8 +134,9 @@ If any step fails (e.g. balance drops below minimum reserve balance, network err
 
 ```prisma
 datasource db {
-  provider = "sqlite" // Switch to "postgresql" for Vercel/cloud production deployment
-  url      = env("DATABASE_URL")
+  provider  = "postgresql" // Powered by Supabase PostgreSQL (or local PostgreSQL)
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -229,12 +230,13 @@ npm install
 ```
 
 ### Step 2: Configure Environment Variables
-Copy `.env.example` to `.env` in the root directory and set a strong `JWT_SECRET`:
+Copy `.env.example` to `.env` in the root directory and configure your Supabase PostgreSQL URLs and a strong `JWT_SECRET`:
 ```bash
 cp .env.example .env
 ```
 ```env
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true"
+DIRECT_URL="postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres"
 JWT_SECRET="replace-with-a-secure-random-32-character-secret"
 NEXT_PUBLIC_APP_NAME="Apex Digital Bank"
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
@@ -256,14 +258,17 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## 🚀 11. Deployment Instructions (Vercel / Netlify)
 
-### Deploying to Vercel:
+### Deploying to Vercel (with Supabase PostgreSQL):
 1. Push your repository to GitHub.
 2. In the Vercel Dashboard, import the repository.
 3. Configure Environment Variables:
-   - `DATABASE_URL`: For cloud hosting, use a PostgreSQL database URL (such as [Neon](https://neon.tech), [Supabase](https://supabase.com), or [Vercel Postgres]). If using PostgreSQL, update `provider = "postgresql"` in `prisma/schema.prisma`.
+   - `DATABASE_URL`: Supabase Transaction Pooler URL (`:6543/postgres?pgbouncer=true`).
+   - `DIRECT_URL`: Supabase Session Pooler URL (`:5432/postgres`).
    - `JWT_SECRET`: Random 32+ character secure secret.
-4. Set Build Command: `npx prisma generate && next build`
-5. Click **Deploy**.
+   - `NEXT_PUBLIC_APP_NAME`: `Apex Digital Bank`
+   - `NEXT_PUBLIC_APP_URL`: Your deployed Vercel URL.
+4. Set Build Command: `npx prisma generate && next build` (also runs `postinstall` automatically).
+5. Click **Deploy**, and seed your Supabase DB once via `npx prisma db push && npm run db:seed`.
 
 ---
 
