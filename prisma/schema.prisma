@@ -1,0 +1,155 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String       @id @default(cuid())
+  name             String
+  email            String       @unique
+  password         String
+  role             String       @default("CUSTOMER") // ADMIN, STAFF, CUSTOMER
+  status           String       @default("ACTIVE")   // ACTIVE, INACTIVE, BLOCKED
+  phone            String?
+  address          String?
+  avatar           String?
+  twoFactorEnabled Boolean      @default(false)
+  twoFactorPin     String?      @default("1234")
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  accounts         BankAccount[]
+  loans            LoanApplication[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+}
+
+model BankAccount {
+  id                   String        @id @default(cuid())
+  accountNumber        String        @unique
+  userId               String
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountType          String        @default("SAVINGS") // SAVINGS, CURRENT, BUSINESS
+  balance              Float         @default(0.0)
+  currency             String        @default("USD")
+  status               String        @default("ACTIVE")  // ACTIVE, FROZEN, CLOSED
+  transactionPin       String        // hashed 4-digit PIN
+
+  // Limits
+  dailyTransferLimit   Float         @default(5000.0)
+  maxSingleTransaction Float         @default(2500.0)
+  minBalance           Float         @default(25.0)
+
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  sentTransactions     Transaction[] @relation("SenderTransactions")
+  receivedTransactions Transaction[] @relation("ReceiverTransactions")
+  requests             DepositWithdrawalRequest[]
+  loans                LoanApplication[]
+}
+
+model Transaction {
+  id                   String            @id @default(cuid())
+  reference            String            @unique
+  type                 String            // DEPOSIT, WITHDRAWAL, TRANSFER, LOAN_DISBURSEMENT, LOAN_REPAYMENT
+  amount               Float
+  fee                  Float             @default(0.0)
+  status               String            @default("COMPLETED") // COMPLETED, PENDING, FAILED, REVERSED
+  description          String
+
+  senderAccountId      String?
+  senderAccount        BankAccount?      @relation("SenderTransactions", fields: [senderAccountId], references: [id])
+  receiverAccountId    String?
+  receiverAccount      BankAccount?      @relation("ReceiverTransactions", fields: [receiverAccountId], references: [id])
+
+  senderBalanceAfter   Float?
+  receiverBalanceAfter Float?
+
+  isSuspicious         Boolean           @default(false)
+  suspiciousReason     String?
+  flaggedBy            String?
+
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+}
+
+model DepositWithdrawalRequest {
+  id            String        @id @default(cuid())
+  type          String        // DEPOSIT, WITHDRAWAL
+  accountId     String
+  account       BankAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  amount        Float
+  description   String
+  status        String        @default("PENDING") // PENDING, APPROVED, REJECTED
+  reviewedById  String?
+  reviewerNotes String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model LoanApplication {
+  id                 String          @id @default(cuid())
+  reference          String          @unique
+  userId             String
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId          String
+  account            BankAccount     @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  loanType           String          @default("PERSONAL") // PERSONAL, HOME, BUSINESS, EDUCATION, VEHICLE
+  requestedAmount    Float
+  approvedAmount     Float?
+  durationMonths     Int
+  interestRate       Float           @default(7.5) // annual interest rate percentage
+  monthlyIncome      Float
+  employmentStatus   String
+  purpose            String
+  status             String          @default("PENDING") // PENDING, UNDER_REVIEW, APPROVED, REJECTED, ACTIVE, COMPLETED
+  internalNotes      String?
+  reviewedById       String?
+  remainingBalance   Float?
+  monthlyInstallment Float?
+
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  repayments         LoanRepayment[]
+}
+
+model LoanRepayment {
+  id                   String          @id @default(cuid())
+  loanId               String
+  loan                 LoanApplication @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  installmentNumber    Int
+  amount               Float
+  dueDate              DateTime
+  paidDate             DateTime?
+  status               String          @default("PENDING") // PAID, PENDING, OVERDUE
+  transactionReference String?
+  createdAt            DateTime        @default(now())
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String           @default("SYSTEM") // TRANSFER_SENT, TRANSFER_RECEIVED, DEPOSIT_APPROVED, etc.
+  read      Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  details   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+}

@@ -1,36 +1,279 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Apex Digital Banking Management System
+> An enterprise-grade, full-stack digital banking platform built with **Next.js 14 (App Router)**, **TypeScript**, **Redux Toolkit & RTK Query**, **Prisma ORM**, and **Tailwind CSS**.
 
-## Getting Started
+---
 
-First, run the development server:
+## 📌 1. Project Overview
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+**Apex Digital Bank** simulates a real-world commercial banking institution. It delivers atomic transaction consistency, multi-account customer switching, automated loan amortization calculations, fraud detection heuristics, and distinct role workflows for **System Administrators**, **Branch Staff**, and **Retail/Commercial Customers**.
+
+Every financial transaction—such as internal transfers, cash withdrawals, payroll deposits, and loan disbursements—guarantees ACID transactional consistency through server-side database locks, ensuring funds are never deducted or credited in isolation.
+
+---
+
+## 👥 2. Demo Credentials
+
+The login screen (`/login`) includes **1-Click Demo Login** buttons for instant access to each portal:
+
+| Role | Email | Password | Transaction PIN / 2FA |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin@bank.com` | `Password123!` | `1234` |
+| **Bank Staff** | `staff@bank.com` | `Password123!` | `1234` |
+| **Customer (Alex Rivera)** | `customer@bank.com` | `Password123!` | `1234` |
+| **Customer 2 (Sarah Jenkins)** | `sarah@bank.com` | `Password123!` | `1234` |
+| **Customer 3 (Robert Chen)** | `robert@bank.com` | `Password123!` | `1234` |
+
+---
+
+## 🔑 3. User Roles & Permissions Matrix
+
+| Capability / Module | Customer | Bank Staff | Admin |
+| :--- | :---: | :---: | :---: |
+| Personalized Financial Dashboard | ✅ | ❌ | ❌ |
+| Multi-Account Switching (Savings, Current, Business) | ✅ | ❌ | ❌ |
+| Atomic Fund Transfers (Internal & Intra-Bank) | ✅ | ❌ | ❌ |
+| Submit Deposit & Withdrawal Requests | ✅ | ❌ | ❌ |
+| Apply for Loans & Calculator (EMI) | ✅ | ❌ | ❌ |
+| Pay Loan Installments | ✅ | ❌ | ❌ |
+| Download Statements (PDF / CSV) | ✅ | ❌ | ❌ |
+| Customer Onboarding & KYC Registration | ❌ | ✅ | ✅ |
+| Review Deposit & Withdrawal Requests | ❌ | ✅ | ✅ |
+| Flag Suspicious Transactions for Audit | ❌ | ✅ | ✅ |
+| Add Internal Notes & Forward Loans | ❌ | ✅ | ❌ |
+| Approve / Reject Loan Applications | ❌ | ❌ (Forbidden) | ✅ |
+| Automatic Loan Disbursement via Ledger | ❌ | ❌ | ✅ |
+| Set Transaction Limits (Daily, Single Max, Min Balance) | ❌ | ❌ | ✅ |
+| Freeze / Unfreeze Bank Accounts | ❌ | ❌ | ✅ |
+| Block / Activate Customer Profiles | ❌ | ❌ | ✅ |
+| Executive Recharts Visualizations & Analytics | ❌ | ❌ | ✅ |
+| Immutable Security Audit Logs | ❌ | ❌ | ✅ |
+
+---
+
+## ⚙️ 4. Redux Toolkit & RTK Query Architecture
+
+State management is structured strictly according to feature-based Redux Toolkit best practices:
+
+```
+src/store/
+├── index.ts                # Root store configuration with RTK Query middleware & listeners
+├── hooks.ts                # Typed useAppDispatch & useAppSelector hooks
+├── StoreProvider.tsx       # Client provider wrapper with theme hydration
+├── api/
+│   └── apiSlice.ts         # Central RTK Query service with automated tag invalidation
+└── slices/
+    ├── authSlice.ts        # Authentication state, session, role, 2FA prompt
+    ├── accountSlice.ts     # Selected active account ID & multi-account switching state
+    ├── transactionSlice.ts # Filter criteria, pagination, receipt modal payload
+    ├── loanSlice.ts        # Live loan calculator (EMI formula) & draft application
+    └── uiSlice.ts          # Dark/Light theme mode, sidebar toggles, drawers & modals
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### RTK Query Tag Invalidation
+Cache invalidation is automated via `tagTypes`:
+- `"Account"`: Invalidated on transfers, limit updates, and freeze toggles.
+- `"Transaction"`: Invalidated on transfers, deposits, withdrawals, and disbursements.
+- `"Loan"`: Invalidated on loan applications, admin approvals, and installment repayments.
+- `"Request"`: Invalidated when customers submit requests and staff reviews them.
+- `"Notification"`: Invalidated on all balance-altering actions.
+- `"Analytics"`: Kept synchronized across customer and admin dashboards.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 🔒 5. Authentication & Security Strategy
 
-## Learn More
+1. **HTTP-Only Secure JWT Cookies**:
+   - Authentication tokens are signed using `jose` with `HS256`.
+   - Stored in `apex_bank_session` HTTP-only cookies to eliminate XSS token theft.
+2. **Two-Factor Authentication (2FA)**:
+   - Configurable per user profile.
+   - Requires secondary 4-digit verification PIN on sign in.
+3. **Transaction Security PIN**:
+   - Every debit operation (transfer, withdrawal, loan installment payment) requires the user's 4-digit transaction PIN, verified using `bcryptjs` hashing.
+4. **Server-Side Authorization Route Guards**:
+   - Route handlers (`src/lib/server-auth.ts`) verify session, user status (`BLOCKED` accounts rejected immediately), and role privileges (`requireAuth`, `forbiddenResponse`).
+5. **Suspicious Transaction Rule Engine (`src/lib/fraud-detector.ts`)**:
+   - Single transfer >= 85% of account single transaction limit.
+   - Velocity check: >= 3 transfers initiated within 15 minutes.
+   - 24-hour cumulative transfer volume exceeding 90% of daily limit.
+   - Flagged transactions appear on Staff and Admin fraud review queues.
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 💸 6. Transaction Processing Logic & Atomic Guarantees
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+All fund transfers execute within a single **ACID Database Transaction** (`prisma.$transaction`):
 
-## Deploy on Vercel
+```ts
+await prisma.$transaction(async (tx) => {
+  // 1. Atomically deduct total amount + fee from sender
+  const updatedSender = await tx.bankAccount.update({
+    where: { id: senderAccount.id },
+    data: { balance: { decrement: totalDeduction } },
+  });
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+  // 2. Atomically credit principal to recipient
+  const updatedRecipient = await tx.bankAccount.update({
+    where: { id: recipientAccount.id },
+    data: { balance: { increment: transferAmount } },
+  });
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+  // 3. Create immutable Transaction record with unique TXN reference
+  const createdTxn = await tx.transaction.create({ ... });
+
+  // 4. Create in-app notification for sender ("Transfer Sent")
+  // 5. Create in-app notification for receiver ("Transfer Received")
+});
+```
+
+If any step fails (e.g. balance drops below minimum reserve balance, network error, or invalid PIN), the entire transaction rolls back completely—money is never deducted from one account without reaching the other.
+
+---
+
+## 🗄️ 7. Database Structure (Prisma Schema)
+
+```prisma
+datasource db {
+  provider = "sqlite" // Switch to "postgresql" for Vercel/cloud production deployment
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String            @id @default(cuid())
+  name             String
+  email            String            @unique
+  password         String
+  role             String            @default("CUSTOMER") // ADMIN, STAFF, CUSTOMER
+  status           String            @default("ACTIVE")   // ACTIVE, INACTIVE, BLOCKED
+  phone            String?
+  address          String?
+  twoFactorEnabled Boolean           @default(false)
+  twoFactorPin     String?           @default("1234")
+  createdAt        DateTime          @default(now())
+  accounts         BankAccount[]
+  loans            LoanApplication[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+}
+
+model BankAccount {
+  id                   String        @id @default(cuid())
+  accountNumber        String        @unique
+  userId               String
+  user                 User          @relation(fields: [userId], references: [id])
+  accountType          String        @default("SAVINGS") // SAVINGS, CURRENT, BUSINESS
+  balance              Float         @default(0.0)
+  currency             String        @default("USD")
+  status               String        @default("ACTIVE")  // ACTIVE, FROZEN, CLOSED
+  transactionPin       String
+  dailyTransferLimit   Float         @default(5000.0)
+  maxSingleTransaction Float         @default(2500.0)
+  minBalance           Float         @default(25.0)
+  createdAt            DateTime      @default(now())
+  sentTransactions     Transaction[] @relation("SenderTransactions")
+  receivedTransactions Transaction[] @relation("ReceiverTransactions")
+}
+
+model Transaction {
+  id                   String        @id @default(cuid())
+  reference            String        @unique
+  type                 String        // DEPOSIT, WITHDRAWAL, TRANSFER, LOAN_DISBURSEMENT, LOAN_REPAYMENT
+  amount               Float
+  fee                  Float         @default(0.0)
+  status               String        @default("COMPLETED")
+  description          String
+  senderAccountId      String?
+  receiverAccountId    String?
+  senderBalanceAfter   Float?
+  receiverBalanceAfter Float?
+  isSuspicious         Boolean       @default(false)
+  suspiciousReason     String?
+  flaggedBy            String?
+  createdAt            DateTime      @default(now())
+}
+```
+
+---
+
+## 📊 8. Data Visualization (Recharts)
+
+- **Admin Executive Dashboard**:
+  1. *Monthly Transaction Volume* (Area Chart with gradient fill).
+  2. *Deposit vs Withdrawal* (Comparative Bar Chart).
+  3. *Account Distribution* (Donut Chart of asset distribution).
+  4. *Loan Approval Statistics* (Bar Chart of approval distribution).
+- **Customer Dashboard**:
+  1. *Monthly Cash Flow Trends* (Deposits vs Outflow Spending).
+  2. *Transaction Category Distribution* (Donut breakdown of Transfers, Withdrawals, Deposits, and Loan Repayments).
+
+---
+
+## 📄 9. Statement & Receipt Export
+
+- **Electronic Transaction Receipt**: Downloadable PDF certified by Apex Digital Bank with transaction reference, timestamp, direction, fee, and security hash.
+- **Account Statement**: Exportable in **PDF** format (with account details and transaction table) or **CSV** spreadsheet format.
+
+---
+
+## 💻 10. Local Setup Instructions
+
+### Prerequisites
+- Node.js `v18+` or `v20+` or `v24+`
+- npm `v9+` or `v10+` or `v11+`
+
+### Step 1: Clone & Install Dependencies
+```bash
+git clone https://github.com/your-username/apex-digital-bank.git
+cd apex-digital-bank
+npm install
+```
+
+### Step 2: Configure Environment Variables
+Copy `.env.example` to `.env` in the root directory and set a strong `JWT_SECRET`:
+```bash
+cp .env.example .env
+```
+```env
+DATABASE_URL="file:./dev.db"
+JWT_SECRET="replace-with-a-secure-random-32-character-secret"
+NEXT_PUBLIC_APP_NAME="Apex Digital Bank"
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
+```
+
+### Step 3: Initialize Database & Seed Demo Data
+```bash
+npx prisma db push
+npm run db:seed
+```
+
+### Step 4: Run Development Server
+```bash
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+---
+
+## 🚀 11. Deployment Instructions (Vercel / Netlify)
+
+### Deploying to Vercel:
+1. Push your repository to GitHub.
+2. In the Vercel Dashboard, import the repository.
+3. Configure Environment Variables:
+   - `DATABASE_URL`: For cloud hosting, use a PostgreSQL database URL (such as [Neon](https://neon.tech), [Supabase](https://supabase.com), or [Vercel Postgres]). If using PostgreSQL, update `provider = "postgresql"` in `prisma/schema.prisma`.
+   - `JWT_SECRET`: Random 32+ character secure secret.
+4. Set Build Command: `npx prisma generate && next build`
+5. Click **Deploy**.
+
+---
+
+## 🛡️ 12. Security & Compliance Checklist
+
+- [x] Server-side balance and limit verification (never trusts client state).
+- [x] Zero balance overdraft protection (account balance cannot drop below `minBalance`).
+- [x] Customer data isolation (customers cannot query or access other users' transactions).
+- [x] Atomic fund transfers with rollback protection.
+- [x] Hash-encrypted transaction PIN for sensitive operations.
+- [x] Separation of duties (Bank staff cannot approve their own requests or approve loans).
+- [x] Complete dark mode support with Tailwind `class` mode.
+- [x] Fully responsive fintech UI for mobile, tablet, and desktop.

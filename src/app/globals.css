@@ -2,26 +2,83 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #f7f5f2;
+    --foreground: #141210;
+    --card: #ffffff;
+    --card-foreground: #141210;
+    --border: #e5e0d8;
+    --accent-copper: #ea6a2a;
+    --accent-mint: #34d399;
+  }
+
+  .dark {
+    --background: #090807;
+    --foreground: #f7f5f3;
+    --card: #131110;
+    --card-foreground: #f7f5f3;
+    --border: rgba(255, 255, 255, 0.08);
+    --accent-copper: #ea6a2a;
+    --accent-mint: #4ade80;
+  }
+
+  body {
+    @apply bg-[#f7f5f2] text-[#141210] dark:bg-[#090807] dark:text-[#f7f5f3] transition-colors duration-200 antialiased selection:bg-[#ea6a2a]/25 selection:text-[#ea6a2a] dark:selection:text-[#f48c4e];
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+/* Custom refined scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.35);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(234, 106, 42, 0.65);
 }
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
+  .obsidian-card {
+    @apply bg-white dark:bg-[#131110] border border-stone-200/90 dark:border-white/[0.08] rounded-3xl shadow-sm dark:shadow-[0_12px_40px_-16px_rgba(0,0,0,0.85)];
+  }
+
+  .obsidian-subcard {
+    @apply bg-stone-50 dark:bg-[#1a1714] border border-stone-200/80 dark:border-white/[0.06] rounded-2xl;
+  }
+
+  .copper-glow-panel {
+    background: radial-gradient(circle at 82% 18%, rgba(234, 106, 42, 0.34) 0%, rgba(184, 71, 24, 0.14) 38%, rgba(19, 17, 16, 0.98) 78%);
+  }
+
+  .light-copper-panel {
+    background: radial-gradient(circle at 82% 18%, rgba(234, 106, 42, 0.14) 0%, rgba(253, 186, 116, 0.08) 45%, #ffffff 80%);
+  }
+
+  .copper-promo-card {
+    background: radial-gradient(circle at 85% 15%, #e88948 0%, #9b481b 45%, #1d140f 95%);
+  }
+
+  .subtle-grid-bg {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .subtle-grid-bg-light {
+    background-image:
+      linear-gradient(to right, rgba(20, 18, 16, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 18, 16, 0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
   }
 }
